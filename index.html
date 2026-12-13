@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtuals AI — Instant Virtuals Football Tips</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #070b14;
+      color: #f8fafc;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.15);
+    }
+    .glow-btn {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.35);
+      transition: all 0.2s ease;
+    }
+    .glow-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 28px rgba(16, 185, 129, 0.55);
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    .live-dot {
+      animation: pulse-dot 1.5s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
+
+  <!-- Top Navigation -->
+  <header class="border-b border-slate-800/80 bg-slate-950/80 sticky top-0 z-40 backdrop-blur">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-extrabold text-lg">
+          V
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight text-white">Virtuals <span class="text-emerald-400">AI</span></span>
+          <span class="hidden sm:inline-block ml-2 text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            FREE ACCESS EDITION
+          </span>
+        </div>
+      </div>
+
+      <div id="nav-actions" class="flex items-center gap-3">
+        <button onclick="switchView('auth')" class="text-sm text-slate-300 hover:text-white px-3 py-1.5">Sign Up</button>
+        <button onclick="shareWebsite()" class="hidden sm:inline-flex text-xs font-semibold text-sky-400 hover:text-sky-300 border border-sky-500/30 bg-sky-500/10 px-3.5 py-2 rounded-lg transition">
+          Share Site
+        </button>
+        <button onclick="demoQuickEnter()" class="text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/30 px-3.5 py-2 rounded-lg transition">
+          Instant Demo Access
+        </button>
+      </div>
+
+      <div id="nav-user" class="hidden items-center gap-3">
+        <span id="user-badge" class="text-xs text-slate-300 bg-slate-800/90 px-3 py-1.5 rounded-full border border-slate-700"></span>
+        <button onclick="logout()" class="text-xs text-rose-400 hover:text-rose-300 font-medium">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-grow flex items-center justify-center px-4 py-10">
+
+    <!-- VIEW 1: SIGN UP / SIGN IN (NO PAYMENT) -->
+    <section id="view-auth" class="w-full max-w-md">
+      <div class="glass-card rounded-2xl p-6 sm:p-8 shadow-2xl">
+        <!-- Live Status Pill -->
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-xs font-medium mb-5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+          Instant Virtuals Football Tips • Free Access
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          Create your account
+        </h1>
+        <p class="text-slate-400 text-sm mt-1.5">
+          Join Virtuals AI — <span class="text-emerald-400 font-semibold">GHS 0.00 Free Instant Activation</span> (No payment required).
+        </p>
+
+        <!-- Dynamic Referral Banner -->
+        <div id="ref-banner" class="hidden mt-4 p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-between">
+          <div class="text-xs text-sky-300">
+            Referred by partner code:
+            <strong id="ref-code-display" class="text-white font-mono ml-1 tracking-wider"></strong>
+          </div>
+          <span class="text-[11px] bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded font-medium">Verified</span>
+        </div>
+
+        <!-- Auth Tabs -->
+        <div class="grid grid-cols-2 gap-1 bg-slate-900/90 p-1 rounded-xl mt-6 border border-slate-800">
+          <button id="tab-signup" onclick="setAuthMode('signup')" class="py-2 text-xs font-semibold rounded-lg bg-slate-800 text-white shadow">
+            Create Account
+          </button>
+          <button id="tab-login" onclick="setAuthMode('login')" class="py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white">
+            Log In
+          </button>
+        </div>
+
+        <!-- Form -->
+        <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="mt-5 space-y-4">
+          <div id="field-name">
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Full Name / Username</label>
+            <input type="text" id="input-name" placeholder="e.g. Kwame Mensah"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Phone Number or Email</label>
+            <input type="text" id="input-identifier" required placeholder="e.g. 024XXXXXXX or you@email.com"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+            <input type="password" id="input-password" required placeholder="••••••••"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div id="field-ref">
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Partner Referral Code (Optional)</label>
+            <input type="text" id="input-ref" placeholder="e.g. 9NPTT21I"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-sm font-mono text-emerald-400 placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <button type="submit" id="submit-btn" class="w-full py-3 rounded-xl glow-btn text-white font-bold text-sm tracking-wide cursor-pointer">
+            Activate Free Account Now →
+          </button>
+        </form>
+
+        <p class="text-[11px] text-slate-500 text-center mt-5">
+          Instant dashboard access enabled. No Mobile Money or card billing attached.
+        </p>
+      </div>
+    </section>
+
+    <!-- VIEW 2: DASHBOARD & AI SIGNAL ANALYZER -->
+    <section id="view-dashboard" class="hidden w-full max-w-5xl space-y-6">
+      <!-- Top Stats Bar -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="glass-card p-4 rounded-xl">
+          <p class="text-xs text-slate-400">Account Tier</p>
+          <p class="text-lg font-bold text-emerald-400 mt-0.5">VIP Unlocked</p>
+        </div>
+        <div class="glass-card p-4 rounded-xl">
+          <p class="text-xs text-slate-400">Next Signal Cycle</p>
+          <p id="countdown-timer" class="text-lg font-mono font-bold text-white mt-0.5">01:45</p>
+        </div>
+        <div class="glass-card p-4 rounded-xl">
+          <p class="text-xs text-slate-400">Your Referral Code</p>
+          <p id="my-ref-code" class="text-lg font-mono font-bold text-sky-400 mt-0.5">9NPTT21I</p>
+        </div>
+        <div class="glass-card p-4 rounded-xl">
+          <p class="text-xs text-slate-400">Active Engine</p>
+          <p class="text-lg font-bold text-white mt-0.5">Instant Football v2</p>
+        </div>
+      </div>
+
+      <!-- Analyzer + Live Signals Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Left: Match Input & Odds Analyzer -->
+        <div class="glass-card p-6 rounded-2xl space-y-4">
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <span class="text-emerald-400">⚡</span> Custom Match Analyzer
+          </h2>
+          <p class="text-xs text-slate-400">
+            Enter teams or current odds from Instant Virtuals to generate an instant probability breakdown.
+          </p>
+
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">Home Team vs Away Team</label>
+            <input type="text" id="match-teams" placeholder="e.g. Manchester Blue vs London Reds"
+              class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Home (1)</label>
+              <input type="number" step="0.01" id="odd-home" value="1.85"
+                class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Draw (X)</label>
+              <input type="number" step="0.01" id="odd-draw" value="3.40"
+                class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Away (2)</label>
+              <input type="number" step="0.01" id="odd-away" value="4.10"
+                class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white" />
+            </div>
+          </div>
+
+          <button onclick="analyzeCustomMatch()" class="w-full py-2.5 rounded-xl glow-btn text-white font-semibold text-sm">
+            Generate AI Prediction
+          </button>
+
+          <div id="custom-result" class="hidden p-3.5 rounded-xl bg-slate-900/90 border border-emerald-500/30 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="text-xs text-slate-400">Recommended Pick</span>
+              <span id="res-confidence" class="text-xs font-bold text-emerald-400"></span>
+            </div>
+            <p id="res-pick" class="text-sm font-bold text-white"></p>
+            <p id="res-note" class="text-[11px] text-slate-400"></p>
+          </div>
+        </div>
+
+        <!-- Right: Live Timed Signal Feed -->
+        <div class="lg:col-span-2 glass-card p-6 rounded-2xl flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base font-bold text-white flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 live-dot"></span>
+                  Live Timed Virtual Signals
+                </h2>
+                <p class="text-xs text-slate-400">Auto-refreshes every cycle with high-probability markets</p>
+              </div>
+              <button onclick="generateSignals()" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-400 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+                Refresh Tips ↻
+              </button>
+            </div>
+
+            <div id="signals-list" class="space-y-3">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
+            <span>Share your partner link: <code id="share-url" class="text-emerald-400"></code></span>
+            <button onclick="copyRefLink()" class="text-sky-400 hover:text-sky-300 font-semibold text-left sm:text-right">
+              Copy Invite Link
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/60 py-5 px-4 text-center text-xs text-slate-500">
+    Virtuals AI — Instant Virtuals Football Tips • Standalone Web Edition
+  </footer>
+
+  <!-- Floating Support Chat Widget (Mirrors original site's live helper) -->
+  <div class="fixed bottom-5 right-5 z-50">
+    <div id="chat-box" class="hidden mb-3 w-80 glass-card rounded-2xl shadow-2xl overflow-hidden border border-slate-700">
+      <div class="bg-emerald-600 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-base">👋</span>
+          <div>
+            <p class="text-xs font-bold text-white">Virtuals AI Assistant</p>
+            <p class="text-[10px] text-emerald-100">We reply as soon as possible</p>
+          </div>
+        </div>
+        <button onclick="toggleChat()" class="text-white/80 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <div id="chat-messages" class="p-3.5 space-y-2.5 max-h-60 overflow-y-auto text-xs">
+        <div class="bg-slate-800/90 text-slate-200 p-2.5 rounded-xl rounded-tl-none">
+          Hi there 👋 Welcome to Virtuals AI — how can we assist you?
+        </div>
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <button onclick="quickReply('how')" class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25">
+            How it works
+          </button>
+          <button onclick="quickReply('free')" class="px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-300 hover:bg-sky-500/25">
+            Free Access Info
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <button onclick="toggleChat()" class="ml-auto flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 rounded-full shadow-lg text-xs font-bold transition">
+      <span>💬</span> Chat with us
+    </button>
+  </div>
+
+  <script>
+    let authMode = 'signup';
+    let countdownSeconds = 105;
+
+    // 1. Parse ?ref= parameter from URL on load
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(window.location.search);
+      const refCode = params.get('ref');
+      if (refCode) {
+        document.getElementById('ref-banner').classList.remove('hidden');
+        document.getElementById('ref-code-display').textContent = refCode;
+        document.getElementById('input-ref').value = refCode;
+      }
+
+      const savedUser = JSON.parse(localStorage.getItem('virtuals_ai_user'));
+      if (savedUser) {
+        showDashboard(savedUser);
+      }
+
+      generateSignals();
+      startTimer();
+    });
+
+    // 2. Toggle Sign Up vs Log In
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isSignup = mode === 'signup';
+      document.getElementById('field-name').style.display = isSignup ? 'block' : 'none';
+      document.getElementById('field-ref').style.display = isSignup ? 'block' : 'none';
+      document.getElementById('submit-btn').textContent = isSignup
+        ? 'Activate Free Account Now →'
+        : 'Log In to Dashboard →';
+
+      document.getElementById('tab-signup').className = isSignup
+        ? 'py-2 text-xs font-semibold rounded-lg bg-slate-800 text-white shadow'
+        : 'py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white';
+      document.getElementById('tab-login').className = !isSignup
+        ? 'py-2 text-xs font-semibold rounded-lg bg-slate-800 text-white shadow'
+        : 'py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white';
+    }
+
+    // 3. Handle Instant Free Registration / Login (No Payment)
+    function handleAuthSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('input-name').value.trim() || 'VIP Member';
+      const identifier = document.getElementById('input-identifier').value.trim();
+      const refUsed = document.getElementById('input-ref').value.trim() || '9NPTT21I';
+      const generatedCode = Math.random().toString(36).substring(2, 10).toUpperCase();
+
+      const user = { name, identifier, refUsed, myCode: generatedCode };
+      localStorage.setItem('virtuals_ai_user', JSON.stringify(user));
+      showDashboard(user);
+    }
+
+    function demoQuickEnter() {
+      const params = new URLSearchParams(window.location.search);
+      const user = {
+        name: 'Guest Analyst',
+        identifier: 'demo@virtuals-ai.local',
+        refUsed: params.get('ref') || '9NPTT21I',
+        myCode: '9NPTT21I'
+      };
+      localStorage.setItem('virtuals_ai_user', JSON.stringify(user));
+      showDashboard(user);
+    }
+
+    function showDashboard(user) {
+      document.getElementById('view-auth').classList.add('hidden');
+      document.getElementById('view-dashboard').classList.remove('hidden');
+      document.getElementById('nav-actions').classList.add('hidden');
+      document.getElementById('nav-user').classList.remove('hidden');
+      document.getElementById('nav-user').classList.add('flex');
+
+      document.getElementById('user-badge').textContent = `👤 ${user.name}`;
+      document.getElementById('my-ref-code').textContent = user.myCode;
+      const baseUrl = window.location.href.split('?')[0];
+      document.getElementById('share-url').textContent = `${baseUrl}?ref=${user.myCode}`;
+    }
+
+    function logout() {
+      localStorage.removeItem('virtuals_ai_user');
+      location.reload();
+    }
+
+    function switchView(view) {
+      if (view === 'auth') {
+        document.getElementById('view-dashboard').classList.add('hidden');
+        document.getElementById('view-auth').classList.remove('hidden');
+      }
+    }
+
+    // 4. Generate Simulated Virtual Football Signals
+    const sampleMatches = [
+      { league: 'England Virtual League', match: 'Manchester Blue vs Liverpool Reds', market: 'Over 2.5 Goals', odds: '1.72', conf: '89%' },
+      { league: 'Spain Virtual Cup', match: 'Madrid White vs Barcelona FC', market: 'GG / Both Teams to Score', odds: '1.65', conf: '86%' },
+      { league: 'Italy Virtual Super', match: 'Turin Zebras vs Milan Red', market: 'Home Win (1)', odds: '1.90', conf: '82%' },
+      { league: 'Germany Virtual Pro', match: 'Munich Red vs Dortmund Yellow', market: 'Over 1.5 Goals', odds: '1.35', conf: '94%' }
+    ];
+
+    function generateSignals() {
+      const container = document.getElementById('signals-list');
+      const shuffled = [...sampleMatches].sort(() => 0.5 - Math.random());
+      container.innerHTML = shuffled.map(item => `
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-[10px] uppercase tracking-wider text-slate-400">${item.league}</span>
+            <p class="text-sm font-bold text-white">${item.match}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="text-right">
+              <span class="inline-block text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded">
+                ${item.market} @ ${item.odds}
+              </span>
+              <p class="text-[11px] text-slate-400 mt-0.5">Signal Strength: <strong class="text-white">${item.conf}</strong></p>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 5. Custom Odds Analyzer
+    function analyzeCustomMatch() {
+      const teams = document.getElementById('match-teams').value.trim() || 'Virtual Match #402';
+      const h = parseFloat(document.getElementById('odd-home').value) || 2.0;
+      const d = parseFloat(document.getElementById('odd-draw').value) || 3.2;
+      const a = parseFloat(document.getElementById('odd-away').value) || 3.5;
+
+      const invTotal = (1 / h) + (1 / d) + (1 / a);
+      const pHome = Math.round(((1 / h) / invTotal) * 100);
+      const pAway = Math.round(((1 / a) / invTotal) * 100);
+
+      let pick = 'Over 1.5 Total Goals';
+      let conf = '84% Confidence';
+      if (pHome >= 52) {
+        pick = `Home Win or Over 1.5 (${teams.split('vs')[0].trim()})`;
+        conf = `${Math.min(pHome + 28, 93)}% Confidence`;
+      } else if (pAway >= 50) {
+        pick = `Away Win / Double Chance X2`;
+        conf = `${Math.min(pAway + 25, 90)}% Confidence`;
+      }
+
+      document.getElementById('custom-result').classList.remove('hidden');
+      document.getElementById('res-pick').textContent = pick;
+      document.getElementById('res-confidence').textContent = conf;
+      document.getElementById('res-note').textContent = `Implied market split — Home: ${pHome}% | Away: ${pAway}%.`;
+    }
+
+    // 6. Countdown Timer & Chat Widget
+    function startTimer() {
+      setInterval(() => {
+        countdownSeconds--;
+        if (countdownSeconds <= 0) {
+          countdownSeconds = 120;
+          generateSignals();
+        }
+        const mins = String(Math.floor(countdownSeconds / 60)).padStart(2, '0');
+        const secs = String(countdownSeconds % 60).padStart(2, '0');
+        document.getElementById('countdown-timer').textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function toggleChat() {
+      document.getElementById('chat-box').classList.toggle('hidden');
+    }
+
+    function quickReply(topic) {
+      const box = document.getElementById('chat-messages');
+      const reply = topic === 'how'
+        ? '1. Sign up free with no payment. 2. Check the timed signals or enter match odds in the analyzer. 3. Share your partner link (?ref=CODE) to invite others.'
+        : 'All MoMo fees and access code gates have been removed in this build—every user gets immediate access upon signing up.';
+      box.innerHTML += `<div class="bg-emerald-500/15 border border-emerald-500/25 text-slate-100 p-2.5 rounded-xl">${reply}</div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function copyRefLink() {
+      const url = document.getElementById('share-url').textContent;
+      copyShareLink(url);
+    }
+
+    async function copyShareLink(url) {
+      try {
+        await navigator.clipboard.writeText(url);
+      } catch (error) {
+        const input = document.createElement('textarea');
+        input.value = url;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        input.remove();
+      }
+      alert('Link copied: ' + url);
+    }
+
+    function shareWebsite() {
+      const url = window.location.origin + window.location.pathname;
+      if (navigator.share) {
+        navigator.share({
+          title: document.title,
+          text: 'Try Virtuals AI',
+          url
+        }).catch(() => {});
+      } else {
+        copyShareLink(url);
+      }
+    }
+  </script>
+</body>
+</html>
