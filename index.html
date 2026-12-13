@@ -249,7 +249,7 @@
         <div>
           <h2 id="screenshot-title" class="text-base font-bold text-white">Screenshot Review</h2>
           <p class="text-xs text-slate-400 mt-1">
-            Paste a screenshot here, drop an image, or choose a file. For best results, include 3–5 games with all three 1X2 odds.
+            Paste a screenshot here, drop an image, or choose a file. The analyzer will show every match row it can read with Home, Draw, and Away odds.
           </p>
         </div>
 
@@ -279,7 +279,7 @@
 
         <div id="screenshot-results" class="hidden rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
           <div>
-            <h3 class="text-sm font-bold text-white">Match outcome picks (up to 5)</h3>
+            <h3 class="text-sm font-bold text-white">Match outcome estimates</h3>
             <div id="screenshot-odds" class="mt-2 space-y-2"></div>
           </div>
           <details>
@@ -515,34 +515,99 @@
         'OCR runs on your device; the screenshot is not uploaded.';
     }
 
-    function parseScreenshotOdds(lines) {
-      return lines.flatMap(line => {
-        const text = line.trim();
-        const matches = [...text.matchAll(/\b\d{1,2}[.,]\d{1,2}\b/g)];
-        if (matches.length < 3) return [];
+    function parseOddsValue(text) {
+      const normalized = text.trim().replace(/[Oo]/g, '0').replace(/[Il]/g, '1').replace(',', '.');
+      let odd = Number(normalized);
+      if (!/^\d{1,2}\.\d{1,2}$/.test(normalized)) {
+        const digits = normalized.replace(/\D/g, '');
+        if (digits.length === 3) odd = Number(`${digits[0]}.${digits.slice(1)}`);
+        else if (digits.length === 4) odd = Number(`${digits.slice(0, 2)}.${digits.slice(2)}`);
+        else return null;
+      }
+      return Number.isFinite(odd) && odd > 1 && odd <= 50 ? odd : null;
+    }
 
-        const odds = matches.slice(-3).map(match => Number(match[0].replace(',', '.')));
-        if (odds.some(odd => !Number.isFinite(odd) || odd <= 1 || odd > 50)) return [];
+    function createOddsEstimate(label, odds) {
+      const total = odds.reduce((sum, odd) => sum + 1 / odd, 0);
+      const probabilities = odds.map(odd => (1 / odd) / total * 100);
+      const home = Math.round(probabilities[0]);
+      const draw = Math.round(probabilities[1]);
+      const away = 100 - home - draw;
+      const outcomeNames = ['Home win', 'Draw', 'Away win'];
+      const highestProbability = Math.max(...probabilities);
+      const leaders = probabilities
+        .map((probability, index) => Math.abs(probability - highestProbability) < 0.000001 ? outcomeNames[index] : null)
+        .filter(Boolean);
 
-        const total = odds.reduce((sum, odd) => sum + 1 / odd, 0);
-        const probabilities = odds.map(odd => (1 / odd) / total * 100);
-        const home = Math.round(probabilities[0]);
-        const draw = Math.round(probabilities[1]);
-        const away = 100 - home - draw;
-        const label = text.slice(0, matches[0].index).trim().replace(/^[\s|:—-]+|[\s|:—-]+$/g, '');
-
-        const outcomeNames = ['Home win', 'Draw', 'Away win'];
-        const highestProbability = Math.max(...probabilities);
-        const leaders = probabilities
-          .map((probability, index) => Math.abs(probability - highestProbability) < 0.000001 ? outcomeNames[index] : null)
-          .filter(Boolean);
-
-        return [{
-          label: label || 'Match',
-          odds,
+      return {
+        label: label || 'Match',
+        odds,
         probabilities: [home, draw, away],
-        outcome: leaders.length > 1 ? `No clear favorite (${leaders.join(' / ')} tied)` : leaders[0]
-        }];
+        outcome: leaders.length > 1
+          ? `${leaders[0]} (tied with ${leaders.slice(1).join(' / ')})`
+          : leaders[0]
+      };
+    }
+
+    function groupScreenshotWords(blocks) {
+      const words = blocks.flatMap(block =>
+        (block.paragraphs || []).flatMap(paragraph =>
+        (paragraph.lines || []).flatMap(line => line.words || [])
+        )
+      ).filter(word => word.text && word.bbox);
+
+      const rows = [];
+      words.sort((a, b) => ((a.bbox.y0 + a.bbox.y1) / 2) - ((b.bbox.y0 + b.bbox.y1) / 2));
+      words.forEach(word => {
+        const centerY = (word.bbox.y0 + word.bbox.y1) / 2;
+        const height = word.bbox.y1 - word.bbox.y0;
+        const row = rows.find(candidate =>
+        Math.abs(candidate.centerY - centerY) <= Math.max(12, Math.min(height, candidate.height) * 0.75)
+        );
+        if (row) {
+        row.words.push(word);
+        row.centerY = row.words.reduce((sum, item) => sum + (item.bbox.y0 + item.bbox.y1) / 2, 0) / row.words.length;
+        row.height = Math.max(row.height, height);
+        } else {
+        rows.push({ centerY, height, words: [word] });
+        }
+      });
+
+      return rows
+        .map(row => row.words.sort((a, b) => a.bbox.x0 - b.bbox.x0))
+        .flatMap(rowWords => {
+        const candidates = rowWords
+          .map((word, index) => ({ index, odd: parseOddsValue(word.text) }))
+          .filter(candidate => candidate.odd !== null);
+        if (candidates.length < 3) return [];
+
+        const selected = candidates.slice(-3);
+        const odds = selected.map(candidate => candidate.odd);
+        const firstOddIndex = selected[0].index;
+        const label = rowWords
+          .slice(0, firstOddIndex)
+          .filter(word => parseOddsValue(word.text) === null)
+          .map(word => word.text)
+          .join(' ')
+          .trim();
+        return [createOddsEstimate(label, odds)];
+        });
+    }
+
+    function parseScreenshotOdds(data) {
+      const rowEstimates = groupScreenshotWords(data.blocks || []);
+      if (rowEstimates.length) return rowEstimates;
+
+      return data.text.split(/\r?\n/).flatMap(line => {
+        const tokens = line.match(/[A-Za-z0-9.,]+/g) || [];
+        const candidates = tokens
+        .map((token, index) => ({ index, odd: parseOddsValue(token) }))
+        .filter(candidate => candidate.odd !== null);
+        if (candidates.length < 3) return [];
+
+        const selected = candidates.slice(-3);
+        const label = tokens.slice(0, selected[0].index).filter(token => parseOddsValue(token) === null).join(' ');
+        return [createOddsEstimate(label, selected.map(candidate => candidate.odd))];
       });
     }
 
@@ -580,29 +645,41 @@
         if (screenshotFile !== file) return;
         status.textContent = 'Preparing screenshot for text recognition…';
         const bitmap = await createImageBitmap(file);
-        const scale = Math.min(2, 2600 / Math.max(bitmap.width, bitmap.height));
+        const scale = Math.min(
+          3,
+          3600 / Math.max(bitmap.width, bitmap.height),
+          Math.sqrt(5000000 / (bitmap.width * bitmap.height))
+        );
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(bitmap.width * scale);
         canvas.height = Math.round(bitmap.height * scale);
         try {
-          canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          const context = canvas.getContext('2d', { willReadFrequently: true });
+          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+          for (let index = 0; index < imageData.data.length; index += 4) {
+            const gray = imageData.data[index] * 0.2126 + imageData.data[index + 1] * 0.7152 + imageData.data[index + 2] * 0.0722;
+            const contrast = Math.max(0, Math.min(255, (gray - 45) * 1.7));
+            imageData.data[index] = contrast;
+            imageData.data[index + 1] = contrast;
+            imageData.data[index + 2] = contrast;
+          }
+          context.putImageData(imageData, 0, 0);
         } finally {
           bitmap.close();
         }
 
-        const { data } = await screenshotOcrWorker.recognize(canvas);
+        const { data } = await screenshotOcrWorker.recognize(canvas, {}, { blocks: true });
         if (screenshotFile !== file) return;
         const recognizedText = data.text.trim();
-        const lines = data.lines?.map(line => line.text) || recognizedText.split('\n');
-        const parsedOdds = parseScreenshotOdds(lines);
+        const parsedOdds = parseScreenshotOdds(data);
 
         document.getElementById('recognized-text').textContent = recognizedText || 'No readable text found.';
         const oddsContainer = document.getElementById('screenshot-odds');
         oddsContainer.replaceChildren();
 
         if (parsedOdds.length) {
-          const displayedOdds = parsedOdds.slice(0, 5);
-          displayedOdds.forEach(({ label, odds, probabilities, outcome }) => {
+          parsedOdds.forEach(({ label, odds, probabilities, outcome }) => {
             const row = document.createElement('div');
             row.className = 'rounded-lg border border-slate-800 p-3';
             const title = document.createElement('p');
@@ -617,13 +694,7 @@
             row.append(title, pick, estimate);
             oddsContainer.append(row);
           });
-          const overflowNote = parsedOdds.length > displayedOdds.length
-            ? ` Showing the first ${displayedOdds.length} of ${parsedOdds.length} detected rows.`
-            : '';
-          const countNote = displayedOdds.length < 3
-            ? ' For best results, use a screenshot with 3–5 complete Home/Draw/Away rows.'
-            : '';
-          status.textContent = `Read ${displayedOdds.length} match row${displayedOdds.length === 1 ? '' : 's'}.${overflowNote}${countNote} Check the recognized text for OCR mistakes.`;
+          status.textContent = `Read ${parsedOdds.length} match row${parsedOdds.length === 1 ? '' : 's'}. Check the recognized text for OCR mistakes.`;
         } else {
           const message = document.createElement('p');
           message.className = 'text-xs text-slate-300';
