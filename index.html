@@ -244,6 +244,38 @@
           </div>
         </div>
       </div>
+
+      <section class="glass-card p-6 rounded-2xl space-y-4" aria-labelledby="screenshot-title">
+        <div>
+          <h2 id="screenshot-title" class="text-base font-bold text-white">Screenshot Review</h2>
+          <p class="text-xs text-slate-400 mt-1">
+            Paste a screenshot here, drop an image, or choose a file to preview it.
+          </p>
+        </div>
+
+        <div id="screenshot-dropzone" tabindex="0" role="button" aria-label="Screenshot paste area. Focus here and paste an image."
+          class="rounded-xl border border-dashed border-slate-700 bg-slate-900/70 p-6 text-center focus:outline-none focus:border-emerald-500"
+          onpaste="handleScreenshotPaste(event)" ondragover="event.preventDefault()" ondrop="handleScreenshotDrop(event)">
+          <p class="text-sm text-slate-200">Click here, then paste with Ctrl+V or Command+V</p>
+          <p class="text-xs text-slate-400 mt-1">You can also drag an image into this area.</p>
+          <label for="screenshot-file" class="inline-block mt-3 cursor-pointer text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+            Choose screenshot
+          </label>
+          <input id="screenshot-file" type="file" accept="image/*" class="hidden" onchange="handleScreenshotFile(event)">
+        </div>
+
+        <div id="screenshot-preview" class="hidden rounded-xl border border-slate-800 bg-slate-900/70 p-3">
+          <div class="flex items-center justify-between gap-3 mb-3">
+            <p id="screenshot-name" class="text-xs text-slate-300 truncate"></p>
+            <button type="button" onclick="clearScreenshot()" class="text-xs text-rose-400 hover:text-rose-300">Remove</button>
+          </div>
+          <img id="screenshot-image" alt="Screenshot preview" class="max-h-60 mx-auto rounded-lg object-contain">
+        </div>
+
+        <p id="screenshot-status" class="text-xs text-slate-400" role="status" aria-live="polite">
+          Screenshot analysis is not connected in this standalone site; the image preview stays in your browser.
+        </p>
+      </section>
     </section>
 
   </main>
@@ -404,6 +436,49 @@
           </div>
         </div>
       `).join('');
+    }
+
+    let screenshotPreviewUrl = null;
+
+    function setScreenshot(file) {
+      const status = document.getElementById('screenshot-status');
+      if (!file || !file.type.startsWith('image/')) {
+        status.textContent = 'Please choose or paste a valid image file.';
+        return;
+      }
+
+      if (screenshotPreviewUrl) URL.revokeObjectURL(screenshotPreviewUrl);
+      screenshotPreviewUrl = URL.createObjectURL(file);
+      document.getElementById('screenshot-image').src = screenshotPreviewUrl;
+      document.getElementById('screenshot-name').textContent = file.name || 'Pasted screenshot';
+      document.getElementById('screenshot-preview').classList.remove('hidden');
+      status.textContent = 'Screenshot ready to preview. Image analysis is not connected in this standalone site.';
+    }
+
+    function handleScreenshotFile(event) {
+      setScreenshot(event.target.files[0]);
+      event.target.value = '';
+    }
+
+    function handleScreenshotPaste(event) {
+      const imageItem = [...event.clipboardData.items].find(item => item.type.startsWith('image/'));
+      if (!imageItem) return;
+      event.preventDefault();
+      setScreenshot(imageItem.getAsFile());
+    }
+
+    function handleScreenshotDrop(event) {
+      event.preventDefault();
+      setScreenshot([...event.dataTransfer.files].find(file => file.type.startsWith('image/')));
+    }
+
+    function clearScreenshot() {
+      if (screenshotPreviewUrl) URL.revokeObjectURL(screenshotPreviewUrl);
+      screenshotPreviewUrl = null;
+      document.getElementById('screenshot-image').removeAttribute('src');
+      document.getElementById('screenshot-preview').classList.add('hidden');
+      document.getElementById('screenshot-status').textContent =
+        'Screenshot analysis is not connected in this standalone site; the image preview stays in your browser.';
     }
 
     // 5. Custom Odds Analyzer
