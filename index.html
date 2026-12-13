@@ -272,8 +272,27 @@
           <img id="screenshot-image" alt="Screenshot preview" class="max-h-60 mx-auto rounded-lg object-contain">
         </div>
 
+        <button id="analyze-screenshot-button" type="button" disabled onclick="analyzeScreenshot()"
+          class="w-full py-2.5 rounded-xl glow-btn text-white font-semibold text-sm disabled:opacity-50">
+          Analyze Screenshot
+        </button>
+
+        <div id="screenshot-results" class="hidden rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Odds found</h3>
+            <div id="screenshot-odds" class="mt-2 space-y-2"></div>
+          </div>
+          <details>
+            <summary class="cursor-pointer text-xs text-sky-400">Show recognized text</summary>
+            <pre id="recognized-text" class="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-xs text-slate-300"></pre>
+          </details>
+          <p class="text-[11px] text-slate-400">
+            Odds-implied estimates only, assuming each row is a Home/Draw/Away market. Check the recognized text against your screenshot.
+          </p>
+        </div>
+
         <p id="screenshot-status" class="text-xs text-slate-400" role="status" aria-live="polite">
-          Screenshot analysis is not connected in this standalone site; the image preview stays in your browser.
+          OCR runs on your device; the screenshot is not uploaded.
         </p>
       </section>
     </section>
@@ -318,6 +337,7 @@
     </button>
   </div>
 
+  <script src="./vendor/ocr/tesseract.min.js"></script>
   <script>
     let authMode = 'signup';
     let countdownSeconds = 105;
@@ -439,6 +459,10 @@
     }
 
     let screenshotPreviewUrl = null;
+    let screenshotFile = null;
+    let screenshotOcrWorker = null;
+    let screenshotAnalysisInProgress = false;
+    let screenshotAnalyzingFile = null;
 
     function setScreenshot(file) {
       const status = document.getElementById('screenshot-status');
@@ -448,11 +472,16 @@
       }
 
       if (screenshotPreviewUrl) URL.revokeObjectURL(screenshotPreviewUrl);
+      screenshotFile = file;
       screenshotPreviewUrl = URL.createObjectURL(file);
       document.getElementById('screenshot-image').src = screenshotPreviewUrl;
       document.getElementById('screenshot-name').textContent = file.name || 'Pasted screenshot';
       document.getElementById('screenshot-preview').classList.remove('hidden');
-      status.textContent = 'Screenshot ready to preview. Image analysis is not connected in this standalone site.';
+      document.getElementById('analyze-screenshot-button').disabled = screenshotAnalysisInProgress;
+      document.getElementById('screenshot-results').classList.add('hidden');
+      document.getElementById('screenshot-odds').replaceChildren();
+      document.getElementById('recognized-text').textContent = '';
+      status.textContent = 'Screenshot ready. Analyze it to read the visible text and odds on this device.';
     }
 
     function handleScreenshotFile(event) {
@@ -475,10 +504,126 @@
     function clearScreenshot() {
       if (screenshotPreviewUrl) URL.revokeObjectURL(screenshotPreviewUrl);
       screenshotPreviewUrl = null;
+      screenshotFile = null;
       document.getElementById('screenshot-image').removeAttribute('src');
       document.getElementById('screenshot-preview').classList.add('hidden');
+      document.getElementById('analyze-screenshot-button').disabled = true;
+      document.getElementById('screenshot-results').classList.add('hidden');
+      document.getElementById('screenshot-odds').replaceChildren();
+      document.getElementById('recognized-text').textContent = '';
       document.getElementById('screenshot-status').textContent =
-        'Screenshot analysis is not connected in this standalone site; the image preview stays in your browser.';
+        'OCR runs on your device; the screenshot is not uploaded.';
+    }
+
+    function parseScreenshotOdds(lines) {
+      return lines.flatMap(line => {
+        const text = line.trim();
+        const matches = [...text.matchAll(/\b\d{1,2}[.,]\d{1,2}\b/g)];
+        if (matches.length < 3) return [];
+
+        const odds = matches.slice(-3).map(match => Number(match[0].replace(',', '.')));
+        if (odds.some(odd => !Number.isFinite(odd) || odd <= 1 || odd > 50)) return [];
+
+        const total = odds.reduce((sum, odd) => sum + 1 / odd, 0);
+        const probabilities = odds.map(odd => (1 / odd) / total * 100);
+        const home = Math.round(probabilities[0]);
+        const draw = Math.round(probabilities[1]);
+        const away = 100 - home - draw;
+        const label = text.slice(0, matches[0].index).trim().replace(/^[\s|:—-]+|[\s|:—-]+$/g, '');
+
+        return [{
+          label: label || 'Match',
+          odds,
+          probabilities: [home, draw, away]
+        }];
+      });
+    }
+
+    async function analyzeScreenshot() {
+      if (!screenshotFile || screenshotAnalysisInProgress) return;
+
+      const file = screenshotFile;
+      const status = document.getElementById('screenshot-status');
+      const button = document.getElementById('analyze-screenshot-button');
+      const resultPanel = document.getElementById('screenshot-results');
+      screenshotAnalysisInProgress = true;
+      screenshotAnalyzingFile = file;
+      button.disabled = true;
+      resultPanel.classList.add('hidden');
+      status.textContent = 'Loading on-device text recognition…';
+
+      try {
+        if (!screenshotOcrWorker) {
+          screenshotOcrWorker = await Tesseract.createWorker('eng', 1, {
+            workerPath: new URL('./vendor/ocr/worker.min.js', document.baseURI).href,
+            corePath: new URL('./vendor/ocr/core/', document.baseURI).href,
+            langPath: new URL('./vendor/ocr/lang/', document.baseURI).href,
+            gzip: true,
+            logger: message => {
+              if (!screenshotAnalysisInProgress || screenshotFile !== screenshotAnalyzingFile) return;
+              if (message.status === 'recognizing text') {
+                status.textContent = `Reading screenshot… ${Math.round(message.progress * 100)}%`;
+              } else if (message.status) {
+                status.textContent = `${message.status}…`;
+              }
+            }
+          });
+        }
+
+        if (screenshotFile !== file) return;
+        status.textContent = 'Preparing screenshot for text recognition…';
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(2, 2600 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        try {
+          canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        } finally {
+          bitmap.close();
+        }
+
+        const { data } = await screenshotOcrWorker.recognize(canvas);
+        if (screenshotFile !== file) return;
+        const recognizedText = data.text.trim();
+        const lines = data.lines?.map(line => line.text) || recognizedText.split('\n');
+        const parsedOdds = parseScreenshotOdds(lines);
+
+        document.getElementById('recognized-text').textContent = recognizedText || 'No readable text found.';
+        const oddsContainer = document.getElementById('screenshot-odds');
+        oddsContainer.replaceChildren();
+
+        if (parsedOdds.length) {
+          parsedOdds.forEach(({ label, odds, probabilities }) => {
+            const row = document.createElement('div');
+            row.className = 'rounded-lg border border-slate-800 p-3';
+            const title = document.createElement('p');
+            title.className = 'text-xs font-semibold text-white';
+            title.textContent = `${label} — odds ${odds.join(' / ')}`;
+            const estimate = document.createElement('p');
+            estimate.className = 'mt-1 text-xs text-emerald-300';
+            estimate.textContent = `Home ${probabilities[0]}% · Draw ${probabilities[1]}% · Away ${probabilities[2]}%`;
+            row.append(title, estimate);
+            oddsContainer.append(row);
+          });
+          status.textContent = `Read ${parsedOdds.length} possible 1X2 odds row${parsedOdds.length === 1 ? '' : 's'}. Check the recognized text for OCR mistakes.`;
+        } else {
+          const message = document.createElement('p');
+          message.className = 'text-xs text-slate-300';
+          message.textContent = 'No complete Home/Draw/Away odds rows were detected. Review the recognized text below; you can still enter odds in the Custom Match Analyzer.';
+          oddsContainer.append(message);
+          status.textContent = 'Text recognition finished, but no complete 1X2 odds rows were detected.';
+        }
+
+        resultPanel.classList.remove('hidden');
+      } catch (error) {
+        console.error('Screenshot analysis failed:', error);
+        status.textContent = `Screenshot analysis failed: ${error.message || 'OCR could not read this image.'}`;
+      } finally {
+        screenshotAnalysisInProgress = false;
+        screenshotAnalyzingFile = null;
+        button.disabled = !screenshotFile;
+      }
     }
 
     // 5. Custom Odds Analyzer
